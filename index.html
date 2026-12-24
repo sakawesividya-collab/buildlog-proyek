@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BuildLog Proyek - Manajemen Konstruksi Harian</title>
+
+  <!-- PWA Meta Tags untuk Android -->
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BuildLog" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#152033',
+              950: '#0a0f1c',
+            },
+            amber: {
+              450: '#f5a524',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* Safe Area for Bottom Nav on Mobile */
+    .pb-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem);
+    }
+
+    /* Smooth tab transition */
+    .tab-pane {
+      display: none;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .tab-pane.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Print Styles for PDF Export */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .app-container {
+        max-width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      .tab-pane {
+        display: none !important;
+      }
+      #tab-rekap {
+        display: block !important;
+      }
+      .print-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-200 text-slate-900 min-h-screen flex justify-center">
+
+  <!-- Main Mobile-First App Container -->
+  <div class="app-container w-full max-w-md bg-slate-50 min-h-screen shadow-2xl relative flex flex-col overflow-x-hidden">
+
+    <!-- Top App Header -->
+    <header class="no-print sticky top-0 z-30 bg-slate-900 text-white px-4 py-3.5 shadow-md">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center shadow-inner">
+            <i class="ph-bold ph-hard-hat text-slate-950 text-xl"></i>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight leading-tight">BuildLog Proyek</h1>
+            <p class="text-[11px] text-slate-400 font-medium flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+              Tersimpan Otomatis (Lokal)
+            </p>
+          </div>
+        </div>
+        <button onclick="openProjectModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 transition active:scale-95" title="Pengaturan Proyek">
+          <i class="ph-bold ph-gear text-lg"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Print-Only Header -->
+    <div class="print-only hidden p-4 border-b-2 border-slate-900 mb-4">
+      <h1 class="text-xl font-bold text-slate-900">LAPORAN REKAPITULASI PROYEK</h1>
+      <p id="print-project-name" class="text-sm font-semibold text-slate-700 mt-1"></p>
+      <p id="print-project-meta" class="text-xs text-slate-600"></p>
+      <p id="print-date" class="text-xs text-slate-500 mt-1"></p>
+    </div>
+
+    <!-- Scrollable Main Content -->
+    <main class="flex-1 p-4 pb-safe overflow-y-auto">
+
+      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <section id="tab-dashboard" class="tab-pane active space-y-4">
+        <!-- Project Hero Card -->
+        <div class="bg-gradient-to-br from-slate-900 via-slate-850 to-slate-800 text-white rounded-2xl p-4 shadow-lg border border-slate-700/60 relative overflow-hidden">
+          <div class="absolute -right-6 -top-6 w-28 h-28 bg-amber-500/15 rounded-full blur-2xl"></div>
+          <div class="flex items-start justify-between gap-2 relative z-10">
+            <div>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                <i class="ph-fill ph-buildings"></i> Proyek Aktif
+              </span>
+              <h2 id="dash-project-name" class="text-lg font-bold leading-snug">Pembangunan Kost Mezzanine Penatih</h2>
+              <p id="dash-project-spec" class="text-xs text-slate-300 mt-0.5">Luas 18 x 7.5 m • 6 Unit Kamar</p>
+            </div>
+          </div>
+
+          <!-- Budget Progress Bar -->
+          <div class="mt-4 pt-3.5 border-t border-slate-700/70 relative z-10">
+            <div class="flex justify-between items-end mb-1.5">
+              <span class="text-[11px] text-slate-400 font-medium">Realisasi Material vs Anggaran</span>
+              <span id="dash-budget-percent" class="text-xs font-bold text-amber-400">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-950/60 rounded-full overflow-hidden">
+              <div id="dash-budget-bar" class="h-full bg-gradient-to-r from-amber-500 to-amber-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] mt-1.5">
+              <span class="text-slate-300">Terpakai: <strong id="dash-spent-short" class="text-white">Rp 0</strong></span>
+              <span class="text-slate-400">Pagu: <strong id="dash-budget-total" class="text-slate-200">Rp 200.000.000</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Total Material -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between mb-2">
+              <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                <i class="ph-bold ph-wallet text-lg"></i>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-400 uppercase">Material</span>
+            </div>
+            <p id="kpi-material-total" class="text-base font-extrabold text-slate-900 leading-tight">Rp 0</p>
+            <p class="text-[11px] text-slate-500 mt-0.5"><span id="kpi-material-count">0</span> Surat Jalan</p>
+          </div>
+
+          <!-- Total Log Harian -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between mb-2">
+              <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                <i class="ph-bold ph-clipboard-text text-lg"></i>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-400 uppercase">Laporan</span>
+            </div>
+            <p id="kpi-log-count" class="text-base font-extrabold text-slate-900 leading-tight">0 Log</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Catatan Harian</p>
+          </div>
+
+          <!-- Total Hari-Orang (HOK) -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between mb-2">
+              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <i class="ph-bold ph-users-three text-lg"></i>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-400 uppercase">Tenaga Kerja</span>
+            </div>
+            <p id="kpi-hok-total" class="text-base font-extrabold text-slate-900 leading-tight">0 HOK</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Akumulasi Tukang + Kenek</p>
+          </div>
+
+          <!-- Sisa Anggaran -->
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between mb-2">
+              <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+                <i class="ph-bold ph-piggy-bank text-lg"></i>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-400 uppercase">Sisa Pagu</span>
+            </div>
+            <p id="kpi-budget-left" class="text-base font-extrabold text-slate-900 leading-tight">Rp 0</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Estimasi Saldo Material</p>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="switchTab('log')" class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-sm active:scale-95 transition">
+            <i class="ph-bold ph-plus-circle text-base"></i> Tambah Log Harian
+          </button>
+          <button onclick="switchTab('material')" class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm active:scale-95 transition">
+            <i class="ph-bold ph-package text-base"></i> Input Material & SJ
+          </button>
+        </div>
+
+        <!-- Recent Activity Feed -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i class="ph-fill ph-clock-counter-clockwise text-amber-500"></i> Aktivitas Terbaru
+            </h3>
+            <button onclick="switchTab('log')" class="text-[11px] font-semibold text-amber-600 hover:underline">Lihat Semua</button>
+          </div>
+          <div id="dash-recent-list" class="space-y-2.5">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: LOG HARIAN ==================== -->
+      <section id="tab-log" class="tab-pane space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Log Harian Lapangan</h2>
+            <p class="text-xs text-slate-500">Catat cuaca, tukang, progres, & foto</p>
+          </div>
+          <button onclick="toggleLogForm()" id="btn-toggle-log-form" class="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition">
+            <i class="ph-bold ph-plus"></i> Log Baru
+          </button>
+        </div>
+
+        <!-- Daily Log Form -->
+        <form id="log-form" onsubmit="saveDailyLog(event)" class="hidden bg-white rounded-2xl p-4 shadow-md border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 id="log-form-title" class="text-sm font-bold text-slate-800">Tambah Laporan Harian</h3>
+            <button type="button" onclick="cancelLogEdit()" class="text-slate-400 hover:text-slate-600">
+              <i class="ph-bold ph-x text-lg"></i>
+            </button>
+          </div>
+          <input type="hidden" id="log-edit-id" value="" />
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal</label>
+              <input type="date" id="log-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cuaca</label>
+              <select id="log-weather" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                <option value="Cerah">☀️ Cerah</option>
+                <option value="Berawan">⛅ Berawan</option>
+                <option value="Hujan">🌧️ Hujan</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jumlah Tukang</label>
+              <input type="number" id="log-tukang" min="0" value="3" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jumlah Kenek</label>
+              <input type="number" id="log-kenek" min="0" value="2" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Area / Unit Pekerjaan</label>
+            <input type="text" id="log-area" placeholder="Misal: Unit 1-2 Lantai 1, Struktur Mezzanine" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Catatan Progres Pekerjaan</label>
+            <textarea id="log-notes" rows="3" required placeholder="Uraikan pekerjaan yang selesai hari ini..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none resize-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Foto Lapangan (Opsional)</label>
+            <label class="flex items-center justify-center gap-2 w-full py-3 px-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-600 transition">
+              <i class="ph-bold ph-camera text-base text-amber-600"></i>
+              <span id="log-photo-label">Pilih / Ambil Foto Progres</span>
+              <input type="file" id="log-photo-input" accept="image/*" class="hidden" onchange="handlePhotoPreview(event)" />
+            </label>
+            <div id="log-photo-preview-wrap" class="hidden mt-2 relative rounded-xl overflow-hidden border border-slate-200">
+              <img id="log-photo-preview" src="" alt="Preview Foto" class="w-full h-36 object-cover" />
+              <button type="button" onclick="clearPhotoPreview()" class="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/75 text-white text-xs">
+                <i class="ph-bold ph-trash"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-sm active:scale-95 transition">
+            Simpan Laporan Harian
+          </button>
+        </form>
+
+        <!-- Timeline List -->
+        <div id="log-list" class="space-y-3">
+          <!-- Rendered via JS -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: MATERIAL & SJ ==================== -->
+      <section id="tab-material" class="tab-pane space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Log Material & SJ</h2>
+            <p class="text-xs text-slate-500">Pantau material masuk & pengeluaran</p>
+          </div>
+          <button onclick="toggleMaterialForm()" id="btn-toggle-mat-form" class="px-3 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition">
+            <i class="ph-bold ph-plus"></i> Input SJ
+          </button>
+        </div>
+
+        <!-- Material Form -->
+        <form id="mat-form" onsubmit="saveMaterial(event)" class="hidden bg-white rounded-2xl p-4 shadow-md border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 id="mat-form-title" class="text-sm font-bold text-slate-800">Tambah Material / Surat Jalan</h3>
+            <button type="button" onclick="cancelMatEdit()" class="text-slate-400 hover:text-slate-600">
+              <i class="ph-bold ph-x text-lg"></i>
+            </button>
+          </div>
+          <input type="hidden" id="mat-edit-id" value="" />
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal</label>
+              <input type="date" id="mat-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kode Material</label>
+              <input type="text" id="mat-code" placeholder="M-001 / A-001" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Material</label>
+            <input type="text" id="mat-name" placeholder="Contoh: Besi Hollow 4x8 Galvanis" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Volume & Satuan</label>
+              <input type="text" id="mat-qty" placeholder="Misal: 20 Btg / 50 Sak" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Total Harga (Rp)</label>
+              <input type="number" id="mat-price" min="0" placeholder="1500000" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">No. Surat Jalan / Inv</label>
+              <input type="text" id="mat-sj" placeholder="SJ-2026-089" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supplier / Toko</label>
+              <input type="text" id="mat-supplier" placeholder="TB. Sinar Jaya" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-sm active:scale-95 transition">
+            Simpan Data Material
+          </button>
+        </form>
+
+        <!-- Search & Cumulative Bar -->
+        <div class="space-y-2.5">
+          <div class="relative">
+            <i class="ph-bold ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="mat-search" oninput="renderMaterials()" placeholder="Cari kode, nama material, SJ, atau supplier..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs shadow-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div class="bg-slate-900 text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs shadow-sm">
+            <span class="text-slate-300">Akumulasi Material Tampil:</span>
+            <strong id="mat-filtered-total" class="text-amber-400 font-bold">Rp 0</strong>
+          </div>
+        </div>
+
+        <!-- Material List -->
+        <div id="mat-list" class="space-y-2.5">
+          <!-- Rendered via JS -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: REKAP & EKSPOR ==================== -->
+      <section id="tab-rekap" class="tab-pane space-y-4">
+        <div class="no-print">
+          <h2 class="text-base font-bold text-slate-900">Rekap & Ekspor Laporan</h2>
+          <p class="text-xs text-slate-500">Unduh CSV untuk Excel/Sheets atau cetak PDF</p>
+        </div>
+
+        <!-- Action Buttons (No Print) -->
+        <div class="no-print grid grid-cols-1 gap-2.5">
+          <button onclick="exportCSV()" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm active:scale-95 transition">
+            <i class="ph-bold ph-file-csv text-lg"></i> Ekspor Data ke CSV (Excel / Sheets)
+          </button>
+          <button onclick="window.print()" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-sm active:scale-95 transition">
+            <i class="ph-bold ph-printer text-lg"></i> Cetak / Simpan sebagai PDF
+          </button>
+        </div>
+
+        <!-- Summary Print Card -->
+        <div class="print-card bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Ringkasan Eksekutif</h3>
+          <div class="grid grid-cols-2 gap-y-2.5 text-xs">
+            <div class="text-slate-500">Total Laporan Harian</div>
+            <div id="rekap-log-count" class="font-bold text-slate-900 text-right">0 Hari</div>
+            <div class="text-slate-500">Total Hari-Orang (HOK)</div>
+            <div id="rekap-hok-total" class="font-bold text-slate-900 text-right">0 HOK</div>
+            <div class="text-slate-500">Total Pengeluaran Material</div>
+            <div id="rekap-mat-total" class="font-bold text-amber-700 text-right">Rp 0</div>
+            <div class="text-slate-500">Pagu Anggaran Material</div>
+            <div id="rekap-budget" class="font-bold text-slate-900 text-right">Rp 0</div>
+          </div>
+        </div>
+
+        <!-- Table Material Summary -->
+        <div class="print-card bg-white rounded-2xl p-4 shadow-sm border border-slate-200 overflow-hidden">
+          <h3 class="text-sm font-bold text-slate-900 mb-2.5">Daftar Pengeluaran Material</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-1.5 pr-2">Kode</th>
+                  <th class="py-1.5 pr-2">Material</th>
+                  <th class="py-1.5 pr-2">Vol</th>
+                  <th class="py-1.5 text-right">Total (Rp)</th>
+                </tr>
+              </thead>
+              <tbody id="rekap-mat-table" class="divide-y divide-slate-100">
+                <!-- Rendered via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Table Daily Log Summary -->
+        <div class="print-card bg-white rounded-2xl p-4 shadow-sm border border-slate-200 overflow-hidden">
+          <h3 class="text-sm font-bold text-slate-900 mb-2.5">Ringkasan Log Harian</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-1.5 pr-2">Tanggal</th>
+                  <th class="py-1.5 pr-2">Area & Progres</th>
+                  <th class="py-1.5 text-right">HOK</th>
+                </tr>
+              </thead>
+              <tbody id="rekap-log-table" class="divide-y divide-slate-100">
+                <!-- Rendered via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Data Management (No Print) -->
+        <div class="no-print bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Manajemen Data Lokal</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="resetDemoData()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+              Muat Ulang Demo
+            </button>
+            <button onclick="confirmClearAll()" class="py-2.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs transition">
+              Hapus Semua Data
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="no-print fixed bottom-0 w-full max-w-md bg-white border-t border-slate-200 px-2 py-2 flex justify-around items-center z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn active flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-amber-600 transition">
+        <i class="ph-fill ph-squares-four text-xl"></i>
+        <span class="text-[10px] font-bold">Ringkasan</span>
+      </button>
+      <button onclick="switchTab('log')" data-tab="log" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition">
+        <i class="ph-bold ph-clipboard-text text-xl"></i>
+        <span class="text-[10px] font-semibold">Log Harian</span>
+      </button>
+      <button onclick="switchTab('material')" data-tab="material" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition">
+        <i class="ph-bold ph-package text-xl"></i>
+        <span class="text-[10px] font-semibold">Material</span>
+      </button>
+      <button onclick="switchTab('rekap')" data-tab="rekap" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition">
+        <i class="ph-bold ph-file-arrow-down text-xl"></i>
+        <span class="text-[10px] font-semibold">Rekap</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
+      <i class="ph-fill ph-check-circle text-amber-400 text-base"></i>
+      <span id="toast-msg">Berhasil disimpan</span>
+    </div>
+
+    <!-- Project Settings Modal -->
+    <div id="project-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-3.5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h3 class="text-sm font-bold text-slate-900">Pengaturan Informasi Proyek</h3>
+          <button onclick="closeProjectModal()" class="text-slate-400 hover:text-slate-600">
+            <i class="ph-bold ph-x text-lg"></i>
+          </button>
+        </div>
+        <form onsubmit="saveProjectInfo(event)" class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Proyek</label>
+            <input type="text" id="cfg-name" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Spesifikasi (Luas / Unit)</label>
+            <input type="text" id="cfg-spec" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pagu Anggaran Material (Rp)</label>
+            <input type="number" id="cfg-budget" min="0" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+            Simpan Pengaturan
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No native confirm/alert) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4">
+      <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl text-center space-y-3">
+        <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+          <i class="ph-bold ph-warning text-2xl"></i>
+        </div>
+        <h3 id="confirm-title" class="text-sm font-bold text-slate-900">Konfirmasi</h3>
+        <p id="confirm-msg" class="text-xs text-slate-500">Apakah Anda yakin?</p>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
+          <button id="confirm-yes-btn" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs">Ya, Lanjutkan</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    // Storage Keys
+    const STORAGE_KEY = 'buildlog_proyek_v1';
+
+    // Default Initial Demo Data (Konteks Konstruksi Indonesia)
+    const defaultData = {
+      project: {
+        name: 'Pembangunan Kost Mezzanine Penatih',
+        spec: 'Luas 18 x 7.5 m • 6 Unit Kamar',
+        budget: 200000000
+      },
+      logs: [
+        {
+          id: 'log-1',
+          date: '2026-12-23',
+          weather: 'Cerah',
+          tukang: 4,
+          kenek: 2,
+          area: 'Unit 1–3 Lantai Mezzanine',
+          notes: 'Pemasangan rangka besi hollow 4x8 untuk dak mezzanine dan pengelasan balok utama. Progres berjalan sesuai target.',
+          photo: ''
+        },
+        {
+          id: 'log-2',
+          date: '2026-12-22',
+          weather: 'Berawan',
+          tukang: 3,
+          kenek: 2,
+          area: 'Area Dinding & Plesteran',
+          notes: 'Plesteran dinding bata ringan sisi timur unit 1 & 2, serta pengecekan titik instalasi pipa air bersih.',
+          photo: ''
+        },
+        {
+          id: 'log-3',
+          date: '2026-12-21',
+          weather: 'Hujan',
+          tukang: 2,
+          kenek: 2,
+          area: 'Gudang & Fabrikasi',
+          notes: 'Hujan lebat sejak pukul 13.00 WITA. Pekerjaan luar dihentikan, dialihkan ke pemotongan besi tulangan & perakitan begel di area tertutup.',
+          photo: ''
+        }
+      ],
+      materials: [
+        {
+          id: 'mat-1',
+          date: '2026-12-23',
+          code: 'M-001',
+          name: 'Besi Hollow Galvanis 4x8 cm',
+          qty: '24 Batang',
+          price: 9600000,
+          sj: 'SJ-2026-104',
+          supplier: 'UD. Baja Dewata'
+        },
+        {
+          id: 'mat-2',
+          date: '2026-12-21',
+          code: 'A-002',
+          name: 'Semen Gresik 40kg',
+          qty: '60 Sak',
+          price: 3900000,
+          sj: 'SJ-2026-098',
+          supplier: 'TB. Sinar Karya Penatih'
+        },
+        {
+          id: 'mat-3',
+          date: '2026-12-19',
+          code: 'M-003',
+          name: 'Bata Ringan Hebel 10cm',
+          qty: '14 m³',
+          price: 10500000,
+          sj: 'SJ-2026-091',
+          supplier: 'PT. Bali Material Prima'
+        },
+        {
+          id: 'mat-4',
+          date: '2026-12-18',
+          code: 'M-004',
+          name: 'Pasir Hitam Karangasem',
+          qty: '2 Truk',
+          price: 4400000,
+          sj: 'SJ-2026-085',
+          supplier: 'Sumber Alam Mandiri'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let pendingPhotoBase64 = '';
+    let confirmCallback = null;
+
+    // Load from localStorage
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error('Gagal memuat data:', e);
+      }
+      return JSON.parse(JSON.stringify(defaultData));
+    }
+
+    // Save to localStorage
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Penyimpanan penuh (coba ukuran foto lebih kecil)');
+      }
+    }
+
+    // Currency Formatter IDR
+    function formatRupiah(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    // Date Formatter Indonesia
+    function formatDateID(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    // Toast Helper
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2400);
+    }
+
+    // Tab Navigation
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-amber-600', active);
+        btn.classList.toggle('text-slate-400', !active);
+        const icon = btn.querySelector('i');
+        if (icon) {
+          icon.classList.toggle('ph-fill', active);
+          icon.classList.toggle('ph-bold', !active);
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+
+    // Render Everything
+    function renderAll() {
+      renderDashboard();
+      renderLogs();
+      renderMaterials();
+      renderRekap();
+    }
+
+    // Render Dashboard
+    function renderDashboard() {
+      const totalMat = state.materials.reduce((sum, m) => sum + Number(m.price || 0), 0);
+      const totalHOK = state.logs.reduce((sum, l) => sum + Number(l.tukang || 0) + Number(l.kenek || 0), 0);
+      const budget = Number(state.project.budget || 1);
+      const pct = Math.min(100, Math.round((totalMat / budget) * 100));
+      const left = budget - totalMat;
+
+      document.getElementById('dash-project-name').textContent = state.project.name;
+      document.getElementById('dash-project-spec').textContent = state.project.spec;
+      document.getElementById('dash-budget-total').textContent = formatRupiah(budget);
+      document.getElementById('dash-spent-short').textContent = formatRupiah(totalMat);
+      document.getElementById('dash-budget-percent').textContent = pct + '%';
+      document.getElementById('dash-budget-bar').style.width = pct + '%';
+
+      document.getElementById('kpi-material-total').textContent = formatRupiah(totalMat);
+      document.getElementById('kpi-material-count').textContent = state.materials.length;
+      document.getElementById('kpi-log-count').textContent = state.logs.length + ' Log';
+      document.getElementById('kpi-hok-total').textContent = totalHOK + ' HOK';
+      document.getElementById('kpi-budget-left').textContent = formatRupiah(left);
+
+      // Recent Activity
+      const recentWrap = document.getElementById('dash-recent-list');
+      const combined = [
+        ...state.logs.map(l => ({ type: 'log', date: l.date, title: l.area, sub: `${l.tukang} Tukang, ${l.kenek} Kenek • ${l.weather}` })),
+        ...state.materials.map(m => ({ type: 'mat', date: m.date, title: `${m.code} - ${m.name}`, sub: `${m.qty} • ${formatRupiah(m.price)}` }))
+      ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+
+      if (combined.length === 0) {
+        recentWrap.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Belum ada aktivitas tercatat.</p>';
+        return;
+      }
+
+      recentWrap.innerHTML = combined.map(item => `
+        <div class="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${item.type === 'log' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700'}">
+            <i class="ph-bold ${item.type === 'log' ? 'ph-clipboard-text' : 'ph-package'} text-sm"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold text-slate-800 truncate">${item.title}</p>
+            <p class="text-[11px] text-slate-500 truncate">${item.sub}</p>
+          </div>
+          <span class="text-[10px] font-medium text-slate-400 shrink-0">${formatDateID(item.date)}</span>
+        </div>
+      `).join('');
+    }
+
+    // ---------- LOG HARIAN LOGIC ----------
+    function toggleLogForm(forceOpen = false) {
+      const form = document.getElementById('log-form');
+      if (forceOpen) {
+        form.classList.remove('hidden');
+      } else {
+        form.classList.toggle('hidden');
+      }
+      if (!document.getElementById('log-edit-id').value) {
+        document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+      }
+    }
+
+    function handlePhotoPreview(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        pendingPhotoBase64 = evt.target.result;
+        document.getElementById('log-photo-preview').src = pendingPhotoBase64;
+        document.getElementById('log-photo-preview-wrap').classList.remove('hidden');
+        document.getElementById('log-photo-label').textContent = file.name;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhotoPreview() {
+      pendingPhotoBase64 = '';
+      document.getElementById('log-photo-input').value = '';
+      document.getElementById('log-photo-preview-wrap').classList.add('hidden');
+      document.getElementById('log-photo-label').textContent = 'Pilih / Ambil Foto Progres';
+    }
+
+    function saveDailyLog(e) {
+      e.preventDefault();
+      const editId = document.getElementById('log-edit-id').value;
+      const entry = {
+        id: editId || 'log-' + Date.now(),
+        date: document.getElementById('log-date').value,
+        weather: document.getElementById('log-weather').value,
+        tukang: Number(document.getElementById('log-tukang').value || 0),
+        kenek: Number(document.getElementById('log-kenek').value || 0),
+        area: document.getElementById('log-area').value.trim(),
+        notes: document.getElementById('log-notes').value.trim(),
+        photo: pendingPhotoBase64
+      };
+
+      if (editId) {
+        const idx = state.logs.findIndex(l => l.id === editId);
+        if (idx > -1) state.logs[idx] = entry;
+        showToast('Log harian diperbarui');
+      } else {
+        state.logs.unshift(entry);
+        showToast('Log harian ditambahkan');
+      }
+
+      saveState();
+      cancelLogEdit();
+      renderAll();
+    }
+
+    function editLog(id) {
+      const log = state.logs.find(l => l.id === id);
+      if (!log) return;
+      document.getElementById('log-edit-id').value = log.id;
+      document.getElementById('log-form-title').textContent = 'Edit Laporan Harian';
+      document.getElementById('log-date').value = log.date;
+      document.getElementById('log-weather').value = log.weather;
+      document.getElementById('log-tukang').value = log.tukang;
+      document.getElementById('log-kenek').value = log.kenek;
+      document.getElementById('log-area').value = log.area;
+      document.getElementById('log-notes').value = log.notes;
+      pendingPhotoBase64 = log.photo || '';
+      if (pendingPhotoBase64) {
+        document.getElementById('log-photo-preview').src = pendingPhotoBase64;
+        document.getElementById('log-photo-preview-wrap').classList.remove('hidden');
+      } else {
+        clearPhotoPreview();
+      }
+      toggleLogForm(true);
+    }
+
+    function cancelLogEdit() {
+      document.getElementById('log-form').reset();
+      document.getElementById('log-edit-id').value = '';
+      document.getElementById('log-form-title').textContent = 'Tambah Laporan Harian';
+      clearPhotoPreview();
+      document.getElementById('log-form').classList.add('hidden');
+    }
+
+    function deleteLog(id) {
+      openConfirmModal('Hapus Log Harian?', 'Catatan progres ini akan dihapus permanen dari perangkat.', () => {
+        state.logs = state.logs.filter(l => l.id !== id);
+        saveState();
+        renderAll();
+        showToast('Log harian dihapus');
+      });
+    }
+
+    function renderLogs() {
+      const wrap = document.getElementById('log-list');
+      const sorted = [...state.logs].sort((a, b) => b.date.localeCompare(a.date));
+
+      if (sorted.length === 0) {
+        wrap.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+            <i class="ph-bold ph-clipboard text-3xl text-slate-300 mb-2"></i>
+            <p class="text-xs text-slate-500">Belum ada laporan harian. Tekan <strong>Log Baru</strong> untuk mulai mencatat.</p>
+          </div>`;
+        return;
+      }
+
+      const weatherIcon = (w) => {
+        if (w === 'Cerah') return '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">☀️ Cerah</span>';
+        if (w === 'Berawan') return '<span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-bold">⛅ Berawan</span>';
+        return '<span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[10px] font-bold">🌧️ Hujan</span>';
+      };
+
+      wrap.innerHTML = sorted.map(l => `
+        <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs font-extrabold text-slate-900">${formatDateID(l.date)}</span>
+                ${weatherIcon(l.weather)}
+              </div>
+              <h4 class="text-xs font-bold text-amber-700">${l.area}</h4>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="editLog('${l.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Edit">
+                <i class="ph-bold ph-pencil-simple text-base"></i>
+              </button>
+              <button onclick="deleteLog('${l.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600" title="Hapus">
+                <i class="ph-bold ph-trash text-base"></i>
+              </button>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-700 leading-relaxed">${l.notes}</p>
+
+          ${l.photo ? `<img src="${l.photo}" alt="Foto Lapangan" class="w-full h-40 object-cover rounded-xl border border-slate-200" />` : ''}
+
+          <div class="flex items-center gap-3 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+            <span class="flex items-center gap-1"><i class="ph-bold ph-wrench text-slate-400"></i> ${l.tukang} Tukang</span>
+            <span class="flex items-center gap-1"><i class="ph-bold ph-user text-slate-400"></i> ${l.kenek} Kenek</span>
+            <span class="ml-auto font-bold text-slate-800">${l.tukang + l.kenek} HOK</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    // ---------- MATERIAL & SJ LOGIC ----------
+    function toggleMaterialForm(forceOpen = false) {
+      const form = document.getElementById('mat-form');
+      if (forceOpen) {
+        form.classList.remove('hidden');
+      } else {
+        form.classList.toggle('hidden');
+      }
+      if (!document.getElementById('mat-edit-id').value) {
+        document.getElementById('mat-date').value = new Date().toISOString().split('T')[0];
+      }
+    }
+
+    function saveMaterial(e) {
+      e.preventDefault();
+      const editId = document.getElementById('mat-edit-id').value;
+      const entry = {
+        id: editId || 'mat-' + Date.now(),
+        date: document.getElementById('mat-date').value,
+        code: document.getElementById('mat-code').value.trim().toUpperCase(),
+        name: document.getElementById('mat-name').value.trim(),
+        qty: document.getElementById('mat-qty').value.trim(),
+        price: Number(document.getElementById('mat-price').value || 0),
+        sj: document.getElementById('mat-sj').value.trim(),
+        supplier: document.getElementById('mat-supplier').value.trim()
+      };
+
+      if (editId) {
+        const idx = state.materials.findIndex(m => m.id === editId);
+        if (idx > -1) state.materials[idx] = entry;
+        showToast('Data material diperbarui');
+      } else {
+        state.materials.unshift(entry);
+        showToast('Material & SJ ditambahkan');
+      }
+
+      saveState();
+      cancelMatEdit();
+      renderAll();
+    }
+
+    function editMaterial(id) {
+      const m = state.materials.find(item => item.id === id);
+      if (!m) return;
+      document.getElementById('mat-edit-id').value = m.id;
+      document.getElementById('mat-form-title').textContent = 'Edit Material / Surat Jalan';
+      document.getElementById('mat-date').value = m.date;
+      document.getElementById('mat-code').value = m.code;
+      document.getElementById('mat-name').value = m.name;
+      document.getElementById('mat-qty').value = m.qty;
+      document.getElementById('mat-price').value = m.price;
+      document.getElementById('mat-sj').value = m.sj;
+      document.getElementById('mat-supplier').value = m.supplier;
+      toggleMaterialForm(true);
+    }
+
+    function cancelMatEdit() {
+      document.getElementById('mat-form').reset();
+      document.getElementById('mat-edit-id').value = '';
+      document.getElementById('mat-form-title').textContent = 'Tambah Material / Surat Jalan';
+      document.getElementById('mat-form').classList.add('hidden');
+    }
+
+    function deleteMaterial(id) {
+      openConfirmModal('Hapus Data Material?', 'Item Surat Jalan ini akan dihapus dari rekapitulasi.', () => {
+        state.materials = state.materials.filter(m => m.id !== id);
+        saveState();
+        renderAll();
+        showToast('Material dihapus');
+      });
+    }
+
+    function renderMaterials() {
+      const query = (document.getElementById('mat-search').value || '').toLowerCase();
+      const filtered = state.materials
+        .filter(m =>
+          m.code.toLowerCase().includes(query) ||
+          m.name.toLowerCase().includes(query) ||
+          m.sj.toLowerCase().includes(query) ||
+          m.supplier.toLowerCase().includes(query)
+        )
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const total = filtered.reduce((sum, m) => sum + Number(m.price || 0), 0);
+      document.getElementById('mat-filtered-total').textContent = formatRupiah(total);
+
+      const wrap = document.getElementById('mat-list');
+      if (filtered.length === 0) {
+        wrap.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+            <i class="ph-bold ph-package text-3xl text-slate-300 mb-2"></i>
+            <p class="text-xs text-slate-500">Tidak ada material ditemukan.</p>
+          </div>`;
+        return;
+      }
+
+      wrap.innerHTML = filtered.map(m => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-start justify-between gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-400 text-[10px] font-bold">${m.code}</span>
+              <span class="text-[10px] text-slate-400 font-medium">${formatDateID(m.date)}</span>
+            </div>
+            <h4 class="text-xs font-bold text-slate-900 truncate">${m.name}</h4>
+            <p class="text-[11px] text-slate-500 mt-0.5">${m.qty} • ${m.supplier}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">SJ/Inv: <span class="font-semibold text-slate-600">${m.sj}</span></p>
+          </div>
+          <div class="text-right shrink-0 flex flex-col items-end justify-between">
+            <p class="text-xs font-extrabold text-slate-900">${formatRupiah(m.price)}</p>
+            <div class="flex items-center gap-1 mt-3">
+              <button onclick="editMaterial('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <i class="ph-bold ph-pencil-simple text-sm"></i>
+              </button>
+              <button onclick="deleteMaterial('${m.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600">
+                <i class="ph-bold ph-trash text-sm"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------- REKAP & EKSPOR LOGIC ----------
+    function renderRekap() {
+      const totalMat = state.materials.reduce((sum, m) => sum + Number(m.price || 0), 0);
+      const totalHOK = state.logs.reduce((sum, l) => sum + Number(l.tukang || 0) + Number(l.kenek || 0), 0);
+
+      document.getElementById('print-project-name').textContent = state.project.name;
+      document.getElementById('print-project-meta').textContent = state.project.spec;
+      document.getElementById('print-date').textContent = 'Dicetak pada: ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      document.getElementById('rekap-log-count').textContent = state.logs.length + ' Hari';
+      document.getElementById('rekap-hok-total').textContent = totalHOK + ' HOK';
+      document.getElementById('rekap-mat-total').textContent = formatRupiah(totalMat);
+      document.getElementById('rekap-budget').textContent = formatRupiah(state.project.budget);
+
+      // Material Table
+      document.getElementById('rekap-mat-table').innerHTML = state.materials.map(m => `
+        <tr>
+          <td class="py-1.5 pr-2 font-semibold text-slate-700">${m.code}</td>
+          <td class="py-1.5 pr-2 text-slate-800">${m.name}</td>
+          <td class="py-1.5 pr-2 text-slate-500">${m.qty}</td>
+          <td class="py-1.5 text-right font-semibold text-slate-900">${Number(m.price).toLocaleString('id-ID')}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" class="py-3 text-center text-slate-400">Belum ada data</td></tr>';
+
+      // Log Table
+      document.getElementById('rekap-log-table').innerHTML = state.logs.map(l => `
+        <tr>
+          <td class="py-1.5 pr-2 font-semibold text-slate-700 whitespace-nowrap">${formatDateID(l.date)}</td>
+          <td class="py-1.5 pr-2 text-slate-800"><strong>${l.area}</strong>: ${l.notes}</td>
+          <td class="py-1.5 text-right font-semibold text-slate-900">${l.tukang + l.kenek}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="3" class="py-3 text-center text-slate-400">Belum ada data</td></tr>';
+    }
+
+    function exportCSV() {
+      let csv = 'JENIS,TANGGAL,KODE/CUACA,NAMA/AREA,VOLUME/TENAGA,HARGA/HOK,NO SJ/CATATAN,SUPPLIER\n';
+      state.materials.forEach(m => {
+        csv += `MATERIAL,${m.date},"${m.code}","${m.name}","${m.qty}",${m.price},"${m.sj}","${m.supplier}"\n`;
+      });
+      state.logs.forEach(l => {
+        const cleanNotes = l.notes.replace(/"/g, '""').replace(/\n/g, ' ');
+        csv += `LOG HARIAN,${l.date},"${l.weather}","${l.area}","${l.tukang}T+${l.kenek}K",${l.tukang + l.kenek},"${cleanNotes}",-\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BuildLog-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh');
+    }
+
+    // ---------- PROJECT SETTINGS & MODALS ----------
+    function openProjectModal() {
+      document.getElementById('cfg-name').value = state.project.name;
+      document.getElementById('cfg-spec').value = state.project.spec;
+      document.getElementById('cfg-budget').value = state.project.budget;
+      document.getElementById('project-modal').classList.remove('hidden');
+      document.getElementById('project-modal').classList.add('flex');
+    }
+
+    function closeProjectModal() {
+      document.getElementById('project-modal').classList.add('hidden');
+      document.getElementById('project-modal').classList.remove('flex');
+    }
+
+    function saveProjectInfo(e) {
+      e.preventDefault();
+      state.project.name = document.getElementById('cfg-name').value.trim();
+      state.project.spec = document.getElementById('cfg-spec').value.trim();
+      state.project.budget = Number(document.getElementById('cfg-budget').value || 0);
+      saveState();
+      closeProjectModal();
+      renderAll();
+      showToast('Info proyek diperbarui');
+    }
+
+    function openConfirmModal(title, msg, onYes) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCallback = onYes;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      document.getElementById('confirm-modal').classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    function resetDemoData() {
+      openConfirmModal('Muat Ulang Data Demo?', 'Data saat ini akan diganti dengan contoh awal proyek Kost Mezzanine Penatih.', () => {
+        state = JSON.parse(JSON.stringify(defaultData));
+        saveState();
+        renderAll();
+        showToast('Data demo dimuat ulang');
+      });
+    }
+
+    function confirmClearAll() {
+      openConfirmModal('Hapus Semua Data?', 'Semua log harian dan data material akan dikosongkan.', () => {
+        state.logs = [];
+        state.materials = [];
+        saveState();
+        renderAll();
+        showToast('Semua data dikosongkan');
+      });
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
